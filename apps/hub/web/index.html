@@ -1,0 +1,485 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <meta name="theme-color" content="#0d0f14" />
+  <link rel="manifest" href="/manifest.webmanifest" />
+  <title>FirstFM</title>
+  <style>
+    :root {
+      --bg: #0d0f14;
+      --card: #151922;
+      --card-hover: #1c222e;
+      --border: #252c3a;
+      --text: #f1f5f9;
+      --muted: #94a3b8;
+      --accent: #e11d48;
+      --accent-soft: rgba(225, 29, 72, 0.16);
+      --green: #22c55e;
+      --radius: 12px;
+    }
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+    body {
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Inter, sans-serif;
+      background: var(--bg);
+      color: var(--text);
+      line-height: 1.45;
+      padding: 20px;
+    }
+    .container { max-width: 1180px; margin: 0 auto; }
+    header {
+      display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between;
+      gap: 12px; margin-bottom: 20px; padding-bottom: 16px; border-bottom: 1px solid var(--border);
+    }
+    .brand { display: flex; align-items: center; gap: 10px; font-size: 1.35rem; font-weight: 800; letter-spacing: -0.02em; }
+    .dot { width: 10px; height: 10px; border-radius: 50%; background: var(--accent); box-shadow: 0 0 12px var(--accent); }
+    .toolbar { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
+    .pill-group { display: flex; background: var(--card); border: 1px solid var(--border); border-radius: 9px; padding: 3px; }
+    .pill {
+      background: transparent; border: none; color: var(--muted); padding: 6px 11px;
+      border-radius: 6px; font-size: 0.82rem; font-weight: 600; cursor: pointer;
+    }
+    .pill.active { background: var(--accent); color: #fff; }
+    input, button {
+      background: var(--card); border: 1px solid var(--border); color: var(--text);
+      padding: 7px 11px; border-radius: 8px; font-size: 0.85rem;
+    }
+    input:focus { outline: none; border-color: var(--accent); }
+    button { cursor: pointer; font-weight: 600; transition: background 0.15s; }
+    button:hover { background: var(--card-hover); }
+    button.primary { background: var(--accent); border-color: var(--accent); color: #fff; }
+    button.primary:hover { filter: brightness(1.08); }
+    .scrobbler-bar {
+      background: var(--card); border: 1px solid var(--border); border-radius: var(--radius);
+      padding: 14px 16px; margin-bottom: 18px; display: flex; flex-wrap: wrap; gap: 10px; align-items: center;
+    }
+    .scrobbler-bar input { flex: 1 1 160px; }
+    .timer-status { font-size: 0.82rem; color: var(--muted); width: 100%; display: flex; justify-content: space-between; align-items: center; }
+    .progress-wrap { width: 100%; height: 5px; background: #1e2430; border-radius: 99px; overflow: hidden; display: none; }
+    .progress-fill { height: 100%; background: var(--accent); width: 0%; transition: width 0.4s linear; }
+    .grid { display: grid; grid-template-columns: 1.25fr 1fr; gap: 18px; }
+    @media (max-width: 860px) { .grid { grid-template-columns: 1fr; } }
+    .stack { display: flex; flex-direction: column; gap: 18px; }
+    .card {
+      background: var(--card); border: 1px solid var(--border); border-radius: var(--radius); padding: 16px;
+    }
+    .card-head { display: flex; justify-content: space-between; align-items: center; margin-bottom: 12px; }
+    .card-title { font-size: 0.95rem; font-weight: 700; color: var(--text); }
+    .sub { font-size: 0.78rem; color: var(--muted); }
+    .row {
+      display: flex; align-items: center; justify-content: space-between; gap: 10px;
+      padding: 8px 10px; border-radius: 8px; cursor: pointer; position: relative; overflow: hidden;
+    }
+    .row:hover { background: var(--card-hover); }
+    .row + .row { margin-top: 4px; }
+    .bar-bg {
+      position: absolute; left: 0; top: 0; bottom: 0; background: var(--accent-soft);
+      z-index: 0; border-radius: 8px; pointer-events: none;
+    }
+    .row-main { position: relative; z-index: 1; min-width: 0; }
+    .row-title { font-weight: 600; font-size: 0.9rem; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+    .row-meta { font-size: 0.78rem; color: var(--muted); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+    .badge {
+      position: relative; z-index: 1; font-size: 0.75rem; font-weight: 700;
+      padding: 3px 8px; border-radius: 6px; background: #1e2430; color: var(--muted); white-space: nowrap;
+    }
+    .modal-backdrop {
+      position: fixed; inset: 0; background: rgba(0, 0, 0, 0.72); display: none;
+      align-items: center; justify-content: center; padding: 16px; z-index: 50;
+    }
+    .modal {
+      background: var(--card); border: 1px solid var(--border); border-radius: 14px;
+      max-width: 540px; width: 100%; max-height: 85vh; overflow-y: auto; padding: 20px;
+    }
+    .stat-chips { display: grid; grid-template-columns: repeat(2, 1fr); gap: 8px; margin: 14px 0; }
+    .chip { background: var(--bg); border: 1px solid var(--border); padding: 10px; border-radius: 8px; }
+    .chip-label { font-size: 0.72rem; color: var(--muted); text-transform: uppercase; }
+    .chip-val { font-size: 1.05rem; font-weight: 700; margin-top: 2px; }
+    .toast {
+      position: fixed; bottom: 18px; right: 18px; background: #1e293b; border: 1px solid var(--border);
+      padding: 10px 14px; border-radius: 10px; font-size: 0.84rem; display: none; z-index: 60;
+    }
+  </style>
+</head>
+<body>
+<div class="container">
+  <header>
+    <div class="brand"><span class="dot"></span>FirstFM</div>
+    <div class="toolbar">
+      <a href="/explore" style="text-decoration:none"><button type="button">Stats Explorer</button></a>
+      <div class="pill-group" id="periodPills">
+        <button class="pill active" data-period="7day">7D</button>
+        <button class="pill" data-period="1month">1M</button>
+        <button class="pill" data-period="3month">3M</button>
+        <button class="pill" data-period="6month">6M</button>
+        <button class="pill" data-period="12month">1Y</button>
+        <button class="pill" data-period="overall">All</button>
+      </div>
+      <input type="datetime-local" id="fromInput" title="Custom start time" />
+      <input type="datetime-local" id="toInput" title="Custom end time" />
+      <button id="clearRangeBtn" title="Reset custom dates">Reset</button>
+      <button id="copyWebhookBtn">Copy Web Scrobbler URL</button>
+      <button id="tokenBtn">Token</button>
+    </div>
+  </header>
+
+  <section class="scrobbler-bar">
+    <input id="scTrack" placeholder="Track title..." />
+    <input id="scArtist" placeholder="Artist..." />
+    <input id="scAlbum" placeholder="Album (optional)..." />
+    <input id="scDuration" type="number" min="30" placeholder="Sec (opt)" style="max-width:105px" />
+    <button id="timerBtn">Start Timer</button>
+    <button class="primary" id="scrobbleNowBtn">Scrobble Now</button>
+    <div class="progress-wrap" id="progressWrap"><div class="progress-fill" id="progressFill"></div></div>
+    <div class="timer-status">
+      <span id="timerText">Tip: Install Web Scrobbler in Firefox/Brave and click "Copy Web Scrobbler URL" for automatic scrobbling.</span>
+      <span id="syncIndicator" class="sub"></span>
+    </div>
+  </section>
+
+  <div class="grid">
+    <section class="card">
+      <div class="card-head">
+        <span class="card-title">Recent Scrobbles</span>
+        <span class="sub" id="recentCount">Loading...</span>
+      </div>
+      <div id="recentList"></div>
+    </section>
+
+    <div class="stack">
+      <section class="card">
+        <div class="card-head"><span class="card-title">Top Artists</span><span class="sub">Click to inspect</span></div>
+        <div id="topArtists"></div>
+      </section>
+      <section class="card">
+        <div class="card-head"><span class="card-title">Top Tracks</span><span class="sub">Click to inspect</span></div>
+        <div id="topTracks"></div>
+      </section>
+      <section class="card">
+        <div class="card-head"><span class="card-title">Top Albums</span><span class="sub">Click to inspect</span></div>
+        <div id="topAlbums"></div>
+      </section>
+    </div>
+  </div>
+</div>
+
+<div class="modal-backdrop" id="detailModal">
+  <div class="modal">
+    <div class="card-head">
+      <div>
+        <div class="card-title" id="modalTitle" style="font-size:1.15rem"></div>
+        <div class="sub" id="modalSub"></div>
+      </div>
+      <button id="closeModalBtn">Close</button>
+    </div>
+    <div class="stat-chips" id="modalChips"></div>
+    <div id="modalBody"></div>
+  </div>
+</div>
+
+<div class="toast" id="toast"></div>
+
+<script>
+  const state = {
+    token: localStorage.getItem("firstfm_token") || "",
+    period: "7day",
+    from: null,
+    to: null,
+    timer: null,
+  };
+
+  function esc(str) {
+    return String(str ?? "").replace(/[&<>"']/g, (c) =>
+      ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c])
+    );
+  }
+
+  function makeUuid() {
+    if (window.crypto && typeof window.crypto.randomUUID === "function") {
+      return window.crypto.randomUUID();
+    }
+    return "xxxxxxxx-xxxx-4xxx-yxxx-xxxxxxxxxxxx".replace(/[xy]/g, (c) => {
+      const r = (Math.random() * 16) | 0;
+      return (c === "x" ? r : (r & 0x3) | 0x8).toString(16);
+    });
+  }
+
+  function toast(msg) {
+    const el = document.getElementById("toast");
+    el.textContent = msg;
+    el.style.display = "block";
+    clearTimeout(el._t);
+    el._t = setTimeout(() => (el.style.display = "none"), 3200);
+  }
+
+  function fmtTime(unixSec) {
+    if (!unixSec) return "—";
+    return new Date(unixSec * 1000).toLocaleString([], {
+      month: "short", day: "numeric", hour: "2-digit", minute: "2-digit"
+    });
+  }
+
+  function timeParams() {
+    const p = new URLSearchParams();
+    if (state.from) p.set("from", state.from);
+    if (state.to) p.set("to", state.to);
+    if (!state.from && !state.to) p.set("period", state.period);
+    return p;
+  }
+
+  async function api(path, opts = {}) {
+    if (!state.token) {
+      promptToken();
+      throw new Error("Missing token");
+    }
+    const res = await fetch(path, {
+      ...opts,
+      headers: {
+        "Content-Type": "application/json",
+        "Authorization": `Bearer ${state.token}`,
+        ...(opts.headers || {}),
+      },
+    });
+    if (res.status === 401) {
+      toast("Invalid API token — click Token to update");
+      throw new Error("Unauthorized");
+    }
+    if (!res.ok) throw new Error(`HTTP ${res.status}`);
+    return res.json();
+  }
+
+  function promptToken() {
+    const entered = prompt("Enter your FIRSTFM_OWNER_TOKEN:", state.token);
+    if (entered && entered.trim()) {
+      state.token = entered.trim();
+      localStorage.setItem("firstfm_token", state.token);
+      refreshAll();
+    }
+  }
+
+  function renderRankedList(containerId, items, type, subFn) {
+    const el = document.getElementById(containerId);
+    if (!items.length) {
+      el.innerHTML = `<div class="sub">No scrobbles in this time range.</div>`;
+      return;
+    }
+    const max = Math.max(...items.map((i) => i.play_count), 1);
+    el.innerHTML = items.map((item) => {
+      const pct = Math.round((item.play_count / max) * 100);
+      const sub = subFn ? subFn(item) : "";
+      return `
+        <div class="row" onclick="openDetail('${type}', ${item.id})">
+          <div class="bar-bg" style="width:${pct}%"></div>
+          <div class="row-main">
+            <div class="row-title">${esc(item.name)}</div>
+            ${sub ? `<div class="row-meta">${esc(sub)}</div>` : ""}
+          </div>
+          <span class="badge">${item.play_count}</span>
+        </div>`;
+    }).join("");
+  }
+
+  async function refreshAll() {
+    if (!state.token) return;
+    try {
+      const base = timeParams();
+      const recentQ = new URLSearchParams(base); recentQ.set("limit", "30");
+      const topQ = new URLSearchParams(base); topQ.set("limit", "8");
+
+      const [recent, artists, tracks, albums] = await Promise.all([
+        api(`/api/scrobbles/recent?${recentQ}`),
+        api(`/api/stats/artists?${topQ}`),
+        api(`/api/stats/tracks?${topQ}`),
+        api(`/api/stats/albums?${topQ}`),
+      ]);
+
+      const artistMap = Object.fromEntries(recent.artists.map((a) => [a.id, a.name]));
+      const trackMap = Object.fromEntries(recent.tracks.map((t) => [t.id, t.name]));
+
+      document.getElementById("recentCount").textContent = `${recent.entries.length} shown`;
+      const recentEl = document.getElementById("recentList");
+      if (!recent.entries.length) {
+        recentEl.innerHTML = `<div class="sub">No scrobbles yet in this window.</div>`;
+      } else {
+        recentEl.innerHTML = recent.entries.map((e) => `
+          <div class="row" onclick="openDetail('track', ${e.track_id})">
+            <div class="row-main">
+              <div class="row-title">${esc(trackMap[e.track_id] || "Unknown Track")}</div>
+              <div class="row-meta">${esc(artistMap[e.artist_id] || "Unknown Artist")} • ${esc(e.source)}</div>
+            </div>
+            <span class="badge">${fmtTime(e.played_at)}</span>
+          </div>`).join("");
+      }
+
+      renderRankedList("topArtists", artists, "artist");
+      renderRankedList("topTracks", tracks, "track");
+      renderRankedList("topAlbums", albums, "album");
+      document.getElementById("syncIndicator").textContent = `Updated ${new Date().toLocaleTimeString([], { hour: "2-digit", minute: "2-digit", second: "2-digit" })}`;
+    } catch (err) {
+      console.error(err);
+    }
+  }
+
+  async function openDetail(type, id) {
+    const q = timeParams();
+    q.set("id", id);
+    const data = await api(`/api/${type}?${q}`);
+
+    const title = data.track?.name || data.artist?.name || data.album?.name;
+    const sub = data.artist && type !== "artist"
+      ? `${data.artist.name}${data.album ? " — " + data.album.name : ""}`
+      : "Entity Overview";
+
+    document.getElementById("modalTitle").textContent = title;
+    document.getElementById("modalSub").textContent = sub;
+    document.getElementById("modalChips").innerHTML = `
+      <div class="chip"><div class="chip-label">Plays (Window)</div><div class="chip-val">${data.period_plays}</div></div>
+      <div class="chip"><div class="chip-label">Plays (All-Time)</div><div class="chip-val">${data.total_plays}</div></div>
+      <div class="chip"><div class="chip-label">First Played (Window)</div><div class="chip-val" style="font-size:0.88rem">${fmtTime(data.first_played_at)}</div></div>
+      <div class="chip"><div class="chip-label">Last Played (Window)</div><div class="chip-val" style="font-size:0.88rem">${fmtTime(data.last_played_at)}</div></div>
+    `;
+
+    let bodyHtml = "";
+    if (data.recent_plays) {
+      bodyHtml = `<div class="card-title" style="margin-bottom:8px">Recent Plays</div>` +
+        data.recent_plays.map((p) => `<div class="row"><div class="row-meta">${esc(p.source)}</div><span class="badge">${fmtTime(p.played_at)}</span></div>`).join("");
+    } else if (data.top_tracks) {
+      bodyHtml = `<div class="card-title" style="margin-bottom:8px">Top Tracks</div>` +
+        data.top_tracks.map((t) => `<div class="row" onclick="openDetail('track', ${t.id})"><div class="row-title">${esc(t.name)}</div><span class="badge">${t.play_count}</span></div>`).join("");
+    } else if (data.tracks) {
+      bodyHtml = `<div class="card-title" style="margin-bottom:8px">Album Tracks</div>` +
+        data.tracks.map((t) => `<div class="row" onclick="openDetail('track', ${t.id})"><div class="row-title">${esc(t.name)}</div><span class="badge">${t.play_count}</span></div>`).join("");
+    }
+
+    document.getElementById("modalBody").innerHTML = bodyHtml;
+    document.getElementById("detailModal").style.display = "flex";
+  }
+
+  async function submitScrobble(track, artist, album, durationSec, startedAtSec) {
+    const payload = {
+      scrobbles: [{
+        id: makeUuid(),
+        track: track.trim(),
+        artist: artist.trim(),
+        album: album.trim() || null,
+        duration_ms: durationSec ? durationSec * 1000 : null,
+        played_at: startedAtSec || Math.floor(Date.now() / 1000),
+        source: "firstfm-web",
+      }],
+    };
+    await api("/api/sync", { method: "POST", body: JSON.stringify(payload) });
+    toast(`Scrobbled: ${artist} — ${track}`);
+    refreshAll();
+  }
+
+  document.getElementById("scrobbleNowBtn").onclick = async () => {
+    const track = document.getElementById("scTrack").value.trim();
+    const artist = document.getElementById("scArtist").value.trim();
+    const album = document.getElementById("scAlbum").value.trim();
+    const dur = parseInt(document.getElementById("scDuration").value, 10) || null;
+    if (!track || !artist) return toast("Enter both track and artist");
+    await submitScrobble(track, artist, album, dur);
+    document.getElementById("scTrack").value = "";
+  };
+
+  document.getElementById("timerBtn").onclick = () => {
+    const btn = document.getElementById("timerBtn");
+    const wrap = document.getElementById("progressWrap");
+    const fill = document.getElementById("progressFill");
+    const txt = document.getElementById("timerText");
+
+    if (state.timer) {
+      clearInterval(state.timer);
+      state.timer = null;
+      btn.textContent = "Start Timer";
+      wrap.style.display = "none";
+      txt.textContent = "Timer stopped.";
+      return;
+    }
+
+    const track = document.getElementById("scTrack").value.trim();
+    const artist = document.getElementById("scArtist").value.trim();
+    const album = document.getElementById("scAlbum").value.trim();
+    const durSec = parseInt(document.getElementById("scDuration").value, 10) || null;
+    if (!track || !artist) return toast("Enter track & artist first");
+
+    const targetSec = durSec ? Math.max(30, Math.min(240, Math.floor(durSec / 2))) : 30;
+    const startedAt = Math.floor(Date.now() / 1000);
+    let elapsed = 0;
+
+    btn.textContent = "Stop Timer";
+    wrap.style.display = "block";
+    fill.style.width = "0%";
+
+    state.timer = setInterval(async () => {
+      elapsed += 1;
+      fill.style.width = `${Math.min(100, (elapsed / targetSec) * 100)}%`;
+      txt.textContent = `Listening to "${track}" — ${elapsed}s / ${targetSec}s`;
+      if (elapsed >= targetSec) {
+        clearInterval(state.timer);
+        state.timer = null;
+        btn.textContent = "Start Timer";
+        wrap.style.display = "none";
+        txt.textContent = `Scrobbled "${track}"!`;
+        await submitScrobble(track, artist, album, durSec, startedAt);
+      }
+    }, 1000);
+  };
+
+  document.querySelectorAll("#periodPills .pill").forEach((btn) => {
+    btn.onclick = () => {
+      document.querySelectorAll("#periodPills .pill").forEach((b) => b.classList.remove("active"));
+      btn.classList.add("active");
+      state.period = btn.dataset.period;
+      state.from = null;
+      state.to = null;
+      document.getElementById("fromInput").value = "";
+      document.getElementById("toInput").value = "";
+      refreshAll();
+    };
+  });
+
+  function applyCustomDates() {
+    const f = document.getElementById("fromInput").value;
+    const t = document.getElementById("toInput").value;
+    state.from = f ? Math.floor(new Date(f).getTime() / 1000) : null;
+    state.to = t ? Math.floor(new Date(t).getTime() / 1000) : null;
+    if (state.from || state.to) {
+      document.querySelectorAll("#periodPills .pill").forEach((b) => b.classList.remove("active"));
+    }
+    refreshAll();
+  }
+
+  document.getElementById("fromInput").onchange = applyCustomDates;
+  document.getElementById("toInput").onchange = applyCustomDates;
+  document.getElementById("clearRangeBtn").onclick = () => {
+    state.from = null; state.to = null;
+    document.getElementById("fromInput").value = "";
+    document.getElementById("toInput").value = "";
+    document.querySelector('#periodPills .pill[data-period="7day"]').classList.add("active");
+    state.period = "7day";
+    refreshAll();
+  };
+
+  document.getElementById("copyWebhookBtn").onclick = async () => {
+    if (!state.token) return promptToken();
+    const url = `http://localhost:${location.port || 3000}/webhook/webscrobbler?token=${encodeURIComponent(state.token)}`;
+    await navigator.clipboard.writeText(url);
+    toast("Copied Web Scrobbler URL! Paste it in Firefox/Brave extension settings.");
+  };
+
+  document.getElementById("tokenBtn").onclick = promptToken;
+  document.getElementById("closeModalBtn").onclick = () => {
+    document.getElementById("detailModal").style.display = "none";
+  };
+  document.getElementById("detailModal").onclick = (e) => {
+    if (e.target.id === "detailModal") e.target.style.display = "none";
+  };
+
+  if (!state.token) promptToken();
+  else refreshAll();
+  setInterval(refreshAll, 15000);
+</script>
+</body>
+</html>

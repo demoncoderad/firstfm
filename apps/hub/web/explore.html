@@ -1,0 +1,745 @@
+    <!doctype html>
+    <html lang="en">
+    <head>
+      <meta charset="utf-8" />
+      <meta name="viewport" content="width=device-width, initial-scale=1" />
+      <meta name="theme-color" content="#0d0f14" />
+      <title>FirstFM — Stats Explorer</title>
+      <style>
+        :root {
+          --bg: #0d0f14;
+          --card: #151922;
+          --card-hover: #1c222e;
+          --input-bg: #0f1219;
+          --border: #252c3a;
+          --text: #f1f5f9;
+          --muted: #94a3b8;
+          --accent: #e11d48;
+          --accent-soft: rgba(225, 29, 72, 0.16);
+          --radius: 12px;
+        }
+        * { box-sizing: border-box; margin: 0; padding: 0; }
+        body {
+          font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Inter, sans-serif;
+          background: var(--bg);
+          color: var(--text);
+          line-height: 1.45;
+          padding: 20px;
+        }
+        .container { max-width: 1240px; margin: 0 auto; }
+        header {
+          display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between;
+          gap: 12px; margin-bottom: 18px; padding-bottom: 14px; border-bottom: 1px solid var(--border);
+        }
+        .brand { display: flex; align-items: center; gap: 10px; font-size: 1.3rem; font-weight: 800; letter-spacing: -0.02em; }
+        .dot { width: 10px; height: 10px; border-radius: 50%; background: var(--accent); box-shadow: 0 0 12px var(--accent); }
+        .nav-actions { display: flex; gap: 8px; align-items: center; }
+
+        button, input, select {
+          background: var(--card); border: 1px solid var(--border); color: var(--text);
+          padding: 8px 11px; border-radius: 8px; font-size: 0.85rem; font-family: inherit;
+        }
+        input, select { background: var(--input-bg); }
+        input:focus, select:focus { outline: none; border-color: var(--accent); }
+        button { cursor: pointer; font-weight: 600; transition: background 0.15s, border-color 0.15s; }
+        button:hover { background: var(--card-hover); }
+        button.primary { background: var(--accent); border-color: var(--accent); color: #fff; }
+        button.primary:hover { filter: brightness(1.08); }
+
+        .section-card {
+          background: var(--card); border: 1px solid var(--border); border-radius: var(--radius);
+          padding: 16px; margin-bottom: 16px;
+        }
+        .section-head {
+          display: flex; flex-wrap: wrap; justify-content: space-between; align-items: center;
+          gap: 8px; margin-bottom: 12px;
+        }
+        .section-title { font-size: 0.88rem; font-weight: 700; text-transform: uppercase; letter-spacing: 0.04em; color: var(--muted); }
+        .sub { font-size: 0.8rem; color: var(--muted); }
+
+        /* Preset Menu */
+        .preset-grid {
+          display: flex; flex-wrap: wrap; gap: 8px;
+        }
+        .preset-btn {
+          background: var(--input-bg); border: 1px solid var(--border); color: var(--text);
+          padding: 7px 12px; border-radius: 999px; font-size: 0.82rem; font-weight: 600;
+          display: inline-flex; align-items: center; gap: 6px;
+        }
+        .preset-btn:hover { border-color: var(--accent); background: var(--card-hover); }
+        .preset-btn.active { border-color: var(--accent); background: var(--accent-soft); color: #fff; }
+        .preset-tag { font-size: 0.7rem; color: var(--muted); font-weight: 500; }
+
+        /* Editable Query Bar */
+        .query-bar-wrap {
+          display: flex; gap: 8px; align-items: center; margin-bottom: 14px;
+        }
+        .query-bar {
+          flex: 1; font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+          font-size: 0.88rem; padding: 10px 13px; border-radius: 9px;
+          border: 1px solid var(--border); background: var(--input-bg); color: #f8fafc;
+        }
+
+        /* Filter Grid */
+        .filter-grid {
+          display: grid;
+          grid-template-columns: repeat(auto-fit, minmax(170px, 1fr));
+          gap: 10px;
+        }
+        .field { display: flex; flex-direction: column; gap: 5px; }
+        .field label { font-size: 0.74rem; font-weight: 600; color: var(--muted); text-transform: uppercase; letter-spacing: 0.03em; }
+        .field input, .field select { width: 100%; }
+
+        /* Summary Strip */
+        .summary-strip {
+          display: grid; grid-template-columns: repeat(auto-fit, minmax(180px, 1fr));
+          gap: 10px; margin-bottom: 16px;
+        }
+        .stat-box {
+          background: var(--card); border: 1px solid var(--border); border-radius: 10px; padding: 12px 14px;
+        }
+        .stat-label { font-size: 0.72rem; color: var(--muted); text-transform: uppercase; letter-spacing: 0.04em; }
+        .stat-val { font-size: 1.15rem; font-weight: 800; margin-top: 3px; }
+
+        /* Results Table */
+        .table-wrap { overflow-x: auto; }
+        table { width: 100%; border-collapse: collapse; font-size: 0.88rem; }
+        th {
+          text-align: left; padding: 10px 12px; font-size: 0.74rem; text-transform: uppercase;
+          letter-spacing: 0.04em; color: var(--muted); border-bottom: 1px solid var(--border);
+          cursor: pointer; user-select: none; white-space: nowrap;
+        }
+        th:hover { color: var(--text); }
+        td { padding: 10px 12px; border-bottom: 1px solid rgba(37, 44, 58, 0.6); vertical-align: middle; }
+        tr:hover td { background: var(--card-hover); }
+        .rank-col { width: 48px; color: var(--muted); font-variant-numeric: tabular-nums; }
+        .num-col { text-align: right; font-variant-numeric: tabular-nums; white-space: nowrap; }
+        .bar-cell { width: 180px; }
+        .bar-track { width: 100%; height: 7px; background: #1e2430; border-radius: 99px; overflow: hidden; }
+        .bar-fill { height: 100%; background: var(--accent); border-radius: 99px; }
+        .link-btn {
+          background: transparent; border: none; color: var(--text); padding: 0; font-weight: 600;
+          text-align: left; font-size: 0.88rem;
+        }
+        .link-btn:hover { color: var(--accent); background: transparent; text-decoration: underline; }
+        .pill-mini {
+          display: inline-block; font-size: 0.72rem; padding: 2px 7px; border-radius: 6px;
+          background: #1e2430; color: var(--muted); font-weight: 600;
+        }
+        .drill-btn {
+          font-size: 0.74rem; padding: 4px 8px; border-radius: 6px; color: var(--muted);
+        }
+        .error-banner {
+          background: rgba(225, 29, 72, 0.14); border: 1px solid rgba(225, 29, 72, 0.45);
+          color: #fda4af; padding: 10px 14px; border-radius: 9px; font-size: 0.85rem;
+          margin-bottom: 14px; display: none;
+        }
+      </style>
+    </head>
+    <body>
+    <div class="container">
+      <header>
+        <div class="brand">
+          <span class="dot"></span>
+          <span>FirstFM</span>
+          <span class="pill-mini">Stats Explorer</span>
+        </div>
+        <div class="nav-actions">
+          <a href="/" style="text-decoration:none"><button type="button">&larr; Dashboard & Scrobbler</button></a>
+          <button type="button" id="tokenBtn">Token</button>
+        </div>
+      </header>
+
+      <!-- 1. Preset Menu -->
+      <section class="section-card">
+        <div class="section-head">
+          <span class="section-title">Presets</span>
+          <span class="sub">Click any preset to load it into the search bar below, then customize any field</span>
+        </div>
+        <div class="preset-grid" id="presetGrid"></div>
+      </section>
+
+      <!-- 2. Editable Search Bar + Structured Filters -->
+      <section class="section-card">
+        <div class="section-head">
+          <span class="section-title">Stats Search &amp; Filters</span>
+          <span class="sub">Edit the query string directly or adjust individual inputs</span>
+        </div>
+
+        <div class="query-bar-wrap">
+          <input
+            id="queryBar"
+            class="query-bar"
+            spellcheck="false"
+            placeholder='e.g. view=tracks period=1month artist="Radiohead" min_plays=3 limit=25'
+          />
+          <button type="button" id="resetFiltersBtn">Reset</button>
+          <button type="button" class="primary" id="runBtn">Run Query</button>
+        </div>
+
+        <div class="filter-grid">
+          <div class="field">
+            <label for="fView">Show (View)</label>
+            <select id="fView">
+              <option value="artists">Top Artists</option>
+              <option value="tracks">Top Tracks</option>
+              <option value="albums">Top Albums</option>
+              <option value="scrobbles">Scrobble Log (Raw)</option>
+            </select>
+          </div>
+
+          <div class="field">
+            <label for="fPeriod">Time Period</label>
+            <select id="fPeriod">
+              <option value="7day">Last 7 Days (7day)</option>
+              <option value="1month">Last 30 Days (1month)</option>
+              <option value="3month">Last 3 Months (3month)</option>
+              <option value="6month">Last 6 Months (6month)</option>
+              <option value="12month">Last 12 Months (12month)</option>
+              <option value="overall">All Time (overall)</option>
+              <option value="custom">Custom Range (from / to)</option>
+            </select>
+          </div>
+
+          <div class="field">
+            <label for="fFrom">From (Start)</label>
+            <input type="datetime-local" id="fFrom" />
+          </div>
+
+          <div class="field">
+            <label for="fTo">To (End)</label>
+            <input type="datetime-local" id="fTo" />
+          </div>
+
+          <div class="field">
+            <label for="fArtist">Artist (Name or #ID)</label>
+            <input id="fArtist" placeholder="Any artist..." />
+          </div>
+
+          <div class="field">
+            <label for="fAlbum">Album (Name or #ID)</label>
+            <input id="fAlbum" placeholder="Any album..." />
+          </div>
+
+          <div class="field">
+            <label for="fTrack">Track (Name or #ID)</label>
+            <input id="fTrack" placeholder="Any track (log view)..." />
+          </div>
+
+          <div class="field">
+            <label for="fMinPlays">Min Plays</label>
+            <input type="number" id="fMinPlays" min="1" value="1" />
+          </div>
+
+          <div class="field">
+            <label for="fSort">Sort By</label>
+            <select id="fSort">
+              <option value="plays_desc">Plays (High &rarr; Low)</option>
+              <option value="plays_asc">Plays (Low &rarr; High)</option>
+              <option value="name_asc">Name (A &rarr; Z)</option>
+              <option value="time_desc">Newest First (Log)</option>
+            </select>
+          </div>
+
+          <div class="field">
+            <label for="fLimit">Limit</label>
+            <input type="number" id="fLimit" min="1" max="200" value="25" />
+          </div>
+        </div>
+      </section>
+
+      <div class="error-banner" id="errorBanner"></div>
+
+      <!-- 3. Summary Metrics -->
+      <section class="summary-strip" id="summaryStrip">
+        <div class="stat-box">
+          <div class="stat-label">Results Returned</div>
+          <div class="stat-val" id="sumRows">—</div>
+        </div>
+        <div class="stat-box">
+          <div class="stat-label">Total Plays in View</div>
+          <div class="stat-val" id="sumPlays">—</div>
+        </div>
+        <div class="stat-box">
+          <div class="stat-label">#1 Result</div>
+          <div class="stat-val" id="sumTop" style="font-size:0.98rem;white-space:nowrap;overflow:hidden;text-overflow:ellipsis">—</div>
+        </div>
+        <div class="stat-box">
+          <div class="stat-label">Active Window</div>
+          <div class="stat-val" id="sumWindow" style="font-size:0.92rem">—</div>
+        </div>
+      </section>
+
+      <!-- 4. Results Table -->
+      <section class="section-card">
+        <div class="section-head">
+          <span class="section-title" id="resultsHeading">Results</span>
+          <span class="sub" id="resultsMeta">Ready</span>
+        </div>
+        <div class="table-wrap">
+          <table>
+            <thead id="tableHead"></thead>
+            <tbody id="tableBody"></tbody>
+          </table>
+        </div>
+      </section>
+    </div>
+
+    <script>
+      const PRESETS = [
+        { label: "Top Artists (7D)", tag: "artists", q: { view: "artists", period: "7day", limit: 25, sort: "plays_desc" } },
+        { label: "Top Artists (30D)", tag: "artists", q: { view: "artists", period: "1month", limit: 25, sort: "plays_desc" } },
+        { label: "Top Artists (All Time)", tag: "artists", q: { view: "artists", period: "overall", limit: 50, sort: "plays_desc" } },
+        { label: "Top Tracks (7D)", tag: "tracks", q: { view: "tracks", period: "7day", limit: 25, sort: "plays_desc" } },
+        { label: "Top Tracks (3M)", tag: "tracks", q: { view: "tracks", period: "3month", limit: 50, sort: "plays_desc" } },
+        { label: "Top Tracks (All Time)", tag: "tracks", q: { view: "tracks", period: "overall", limit: 50, sort: "plays_desc" } },
+        { label: "Top Albums (30D)", tag: "albums", q: { view: "albums", period: "1month", limit: 25, sort: "plays_desc" } },
+        { label: "Top Albums (All Time)", tag: "albums", q: { view: "albums", period: "overall", limit: 50, sort: "plays_desc" } },
+        { label: "Last 24 Hours Log", tag: "log", q: { view: "scrobbles", period: "custom", fromOffsetSec: 86400, limit: 100, sort: "time_desc" } },
+        { label: "Recent 100 Plays", tag: "log", q: { view: "scrobbles", period: "overall", limit: 100, sort: "time_desc" } },
+      ];
+
+      const appState = {
+        token: localStorage.getItem("firstfm_token") || "",
+        activePresetIdx: 0,
+      };
+
+      function esc(str) {
+        return String(str ?? "").replace(/[&<>"']/g, (c) =>
+          ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c])
+        );
+      }
+
+      function showError(msg) {
+        const el = document.getElementById("errorBanner");
+        if (!msg) {
+          el.style.display = "none";
+          return;
+        }
+        el.textContent = msg;
+        el.style.display = "block";
+      }
+
+      function fmtDateTime(unixSec) {
+        if (!unixSec) return "—";
+        return new Date(unixSec * 1000).toLocaleString([], {
+          year: "numeric", month: "short", day: "numeric", hour: "2-digit", minute: "2-digit"
+        });
+      }
+
+      function toLocalInputValue(unixSec) {
+        const d = new Date(unixSec * 1000);
+        const pad = (n) => String(n).padStart(2, "0");
+        return `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}T${pad(d.getHours())}:${pad(d.getMinutes())}`;
+      }
+
+      function fmtDuration(ms) {
+        if (!ms || ms <= 0) return "—";
+        const totalSec = Math.floor(ms / 1000);
+        const m = Math.floor(totalSec / 60);
+        const s = totalSec % 60;
+        return `${m}:${String(s).padStart(2, "0")}`;
+      }
+
+      function promptToken() {
+        const entered = prompt("Enter your FIRSTFM_OWNER_TOKEN:", appState.token);
+        if (entered && entered.trim()) {
+          appState.token = entered.trim();
+          localStorage.setItem("firstfm_token", appState.token);
+          executeQuery();
+        }
+      }
+
+      async function api(path) {
+        if (!appState.token) {
+          promptToken();
+          throw new Error("Missing API token");
+        }
+        const res = await fetch(path, {
+          headers: { "Authorization": `Bearer ${appState.token}` },
+        });
+        if (res.status === 401) {
+          throw new Error("Unauthorized (401) — click Token in the top right to set your FIRSTFM_OWNER_TOKEN.");
+        }
+        if (!res.ok) {
+          throw new Error(`Hub returned HTTP ${res.status}`);
+        }
+        return res.json();
+      }
+
+      function readFiltersFromInputs() {
+        const fromStr = document.getElementById("fFrom").value;
+        const toStr = document.getElementById("fTo").value;
+        return {
+          view: document.getElementById("fView").value,
+          period: document.getElementById("fPeriod").value,
+          from: fromStr ? Math.floor(new Date(fromStr).getTime() / 1000) : null,
+          to: toStr ? Math.floor(new Date(toStr).getTime() / 1000) : null,
+          artist: document.getElementById("fArtist").value.trim(),
+          album: document.getElementById("fAlbum").value.trim(),
+          track: document.getElementById("fTrack").value.trim(),
+          minPlays: Math.max(1, parseInt(document.getElementById("fMinPlays").value, 10) || 1),
+          sort: document.getElementById("fSort").value,
+          limit: Math.min(200, Math.max(1, parseInt(document.getElementById("fLimit").value, 10) || 25)),
+        };
+      }
+
+      function quoteIfNeeded(val) {
+        return /\s/.test(val) ? `"${val.replace(/"/g, '\\"')}"` : val;
+      }
+
+      function syncInputsToQueryBar() {
+        const f = readFiltersFromInputs();
+        const parts = [`view=${f.view}`];
+        if (f.from || f.to) {
+          if (f.from) parts.push(`from=${document.getElementById("fFrom").value}`);
+          if (f.to) parts.push(`to=${document.getElementById("fTo").value}`);
+        } else {
+          parts.push(`period=${f.period}`);
+        }
+        if (f.artist) parts.push(`artist=${quoteIfNeeded(f.artist)}`);
+        if (f.album) parts.push(`album=${quoteIfNeeded(f.album)}`);
+        if (f.track) parts.push(`track=${quoteIfNeeded(f.track)}`);
+        if (f.minPlays > 1) parts.push(`min_plays=${f.minPlays}`);
+        if (f.sort !== "plays_desc") parts.push(`sort=${f.sort}`);
+        parts.push(`limit=${f.limit}`);
+        document.getElementById("queryBar").value = parts.join(" ");
+      }
+
+      function parseQueryBarIntoInputs() {
+        const raw = document.getElementById("queryBar").value.trim();
+        if (!raw) return;
+
+        // Matches key=value or key="quoted value"
+        const tokenRegex = /([a-zA-Z_]+)=("([^"\\]|\\.)*"|\S+)/g;
+        const kv = {};
+        let match;
+        while ((match = tokenRegex.exec(raw)) !== null) {
+          const key = match[1].toLowerCase();
+          let val = match[2];
+          if (val.startsWith('"') && val.endsWith('"')) {
+            val = val.slice(1, -1).replace(/\\"/g, '"');
+          }
+          kv[key] = val;
+        }
+
+        if (kv.view && ["artists", "tracks", "albums", "scrobbles"].includes(kv.view)) {
+          document.getElementById("fView").value = kv.view;
+        }
+        if (kv.period && ["7day", "1month", "3month", "6month", "12month", "overall", "custom"].includes(kv.period)) {
+          document.getElementById("fPeriod").value = kv.period;
+        }
+
+        if (kv.from) {
+          const asNum = Number(kv.from);
+          document.getElementById("fFrom").value = Number.isFinite(asNum) && asNum > 100000
+            ? toLocalInputValue(asNum)
+            : kv.from;
+          document.getElementById("fPeriod").value = "custom";
+        } else if (kv.period && kv.period !== "custom") {
+          document.getElementById("fFrom").value = "";
+        }
+
+        if (kv.to) {
+          const asNum = Number(kv.to);
+          document.getElementById("fTo").value = Number.isFinite(asNum) && asNum > 100000
+            ? toLocalInputValue(asNum)
+            : kv.to;
+          document.getElementById("fPeriod").value = "custom";
+        } else if (kv.period && kv.period !== "custom") {
+          document.getElementById("fTo").value = "";
+        }
+
+        document.getElementById("fArtist").value = kv.artist ?? "";
+        document.getElementById("fAlbum").value = kv.album ?? "";
+        document.getElementById("fTrack").value = kv.track ?? "";
+        document.getElementById("fMinPlays").value = kv.min_plays ? Math.max(1, parseInt(kv.min_plays, 10) || 1) : 1;
+        if (kv.sort && ["plays_desc", "plays_asc", "name_asc", "time_desc"].includes(kv.sort)) {
+          document.getElementById("fSort").value = kv.sort;
+        }
+        if (kv.limit) {
+          document.getElementById("fLimit").value = Math.min(200, Math.max(1, parseInt(kv.limit, 10) || 25));
+        }
+      }
+
+      function applyPreset(idx) {
+        appState.activePresetIdx = idx;
+        document.querySelectorAll(".preset-btn").forEach((b, i) => {
+          b.classList.toggle("active", i === idx);
+        });
+
+        const p = PRESETS[idx].q;
+        document.getElementById("fView").value = p.view || "artists";
+        document.getElementById("fPeriod").value = p.period || "7day";
+        document.getElementById("fArtist").value = p.artist || "";
+        document.getElementById("fAlbum").value = p.album || "";
+        document.getElementById("fTrack").value = p.track || "";
+        document.getElementById("fMinPlays").value = p.minPlays || 1;
+        document.getElementById("fSort").value = p.sort || "plays_desc";
+        document.getElementById("fLimit").value = p.limit || 25;
+
+        if (p.fromOffsetSec) {
+          const nowSec = Math.floor(Date.now() / 1000);
+          document.getElementById("fFrom").value = toLocalInputValue(nowSec - p.fromOffsetSec);
+          document.getElementById("fTo").value = "";
+        } else {
+          document.getElementById("fFrom").value = "";
+          document.getElementById("fTo").value = "";
+        }
+
+        syncInputsToQueryBar();
+        executeQuery();
+      }
+
+      async function resolveEntityId(type, rawInput, artistHint = "") {
+        if (!rawInput) return null;
+        const stripped = rawInput.replace(/^#/, "");
+        if (/^\d+$/.test(stripped)) return Number(stripped);
+
+        const q = new URLSearchParams({ name: rawInput });
+        if (artistHint && !/^\d+$/.test(artistHint.replace(/^#/, ""))) {
+          q.set("artist", artistHint);
+        }
+        try {
+          const detail = await api(`/api/${type}?${q}`);
+          return detail[type]?.id ?? null;
+        } catch {
+          throw new Error(`No ${type} found matching "${rawInput}"`);
+        }
+      }
+
+      function drillInto(patch) {
+        if (patch.view !== undefined) document.getElementById("fView").value = patch.view;
+        if (patch.artist !== undefined) document.getElementById("fArtist").value = patch.artist;
+        if (patch.album !== undefined) document.getElementById("fAlbum").value = patch.album;
+        if (patch.track !== undefined) document.getElementById("fTrack").value = patch.track;
+        if (patch.sort !== undefined) document.getElementById("fSort").value = patch.sort;
+        syncInputsToQueryBar();
+        executeQuery();
+      }
+
+      async function executeQuery() {
+        showError(null);
+        const f = readFiltersFromInputs();
+        document.getElementById("resultsMeta").textContent = "Querying hub...";
+
+        try {
+          const [artistId, albumId, trackId] = await Promise.all([
+            resolveEntityId("artist", f.artist),
+            resolveEntityId("album", f.album, f.artist),
+            resolveEntityId("track", f.track, f.artist),
+          ]);
+
+          const params = new URLSearchParams();
+          if (f.from || f.to) {
+            if (f.from) params.set("from", f.from);
+            if (f.to) params.set("to", f.to);
+          } else if (f.period !== "custom") {
+            params.set("period", f.period);
+          }
+          params.set("limit", f.limit);
+
+          if (f.view === "scrobbles") {
+            if (artistId) params.set("artist_id", artistId);
+            if (albumId) params.set("album_id", albumId);
+            if (trackId) params.set("track_id", trackId);
+
+            const view = await api(`/api/scrobbles/recent?${params}`);
+            renderScrobbleLog(view, f);
+          } else {
+            if (artistId && (f.view === "albums" || f.view === "tracks")) {
+              params.set("artist_id", artistId);
+            }
+            if (albumId && f.view === "tracks") {
+              params.set("album_id", albumId);
+            }
+
+            const rows = await api(`/api/stats/${f.view}?${params}`);
+            renderRankedTable(rows, f);
+          }
+        } catch (err) {
+          showError(err.message);
+          document.getElementById("resultsMeta").textContent = "Query failed";
+        }
+      }
+
+      function renderRankedTable(rawRows, f) {
+        let rows = rawRows.filter((r) => r.play_count >= f.minPlays);
+
+        rows.sort((a, b) => {
+          if (f.sort === "plays_asc") return a.play_count - b.play_count;
+          if (f.sort === "name_asc") return a.name.localeCompare(b.name);
+          return b.play_count - a.play_count;
+        });
+
+        const totalPlays = rows.reduce((acc, r) => acc + r.play_count, 0);
+        const maxPlays = rows.length ? Math.max(...rows.map((r) => r.play_count)) : 1;
+
+        document.getElementById("sumRows").textContent = rows.length;
+        document.getElementById("sumPlays").textContent = totalPlays;
+        document.getElementById("sumTop").textContent = rows[0] ? `${rows[0].name} (${rows[0].play_count})` : "—";
+        document.getElementById("sumWindow").textContent = f.from || f.to
+          ? `${f.from ? fmtDateTime(f.from) : "Start"} → ${f.to ? fmtDateTime(f.to) : "Now"}`
+          : f.period;
+
+        const labelMap = { artists: "Top Artists", tracks: "Top Tracks", albums: "Top Albums" };
+        document.getElementById("resultsHeading").textContent = labelMap[f.view] || "Results";
+        document.getElementById("resultsMeta").textContent = `${rows.length} rows (min ${f.minPlays} plays)`;
+
+        const extraCol = f.view === "tracks" ? "<th>Length</th>" : "<th>ID</th>";
+        document.getElementById("tableHead").innerHTML = `
+          <tr>
+            <th class="rank-col">#</th>
+            <th>Name</th>
+            ${extraCol}
+            <th class="num-col">Plays</th>
+            <th class="num-col">Share</th>
+            <th class="bar-cell">Distribution</th>
+            <th class="num-col">Filter</th>
+          </tr>
+        `;
+
+        const tbody = document.getElementById("tableBody");
+        if (!rows.length) {
+          tbody.innerHTML = `<tr><td colspan="7" class="sub" style="padding:18px">No matching records for these filters.</td></tr>`;
+          return;
+        }
+
+        tbody.innerHTML = rows.map((r, i) => {
+          const sharePct = totalPlays ? ((r.play_count / totalPlays) * 100).toFixed(1) : "0.0";
+          const barPct = Math.round((r.play_count / maxPlays) * 100);
+          const midCell = f.view === "tracks"
+            ? `<td class="sub">${fmtDuration(r.duration_ms)}</td>`
+            : `<td class="sub">#${r.id}</td>`;
+
+          let drillButtons = "";
+          if (f.view === "artists") {
+            drillButtons = `
+              <button class="drill-btn" onclick="drillInto({ view: 'tracks', artist: '#${r.id}' })">Tracks</button>
+              <button class="drill-btn" onclick="drillInto({ view: 'albums', artist: '#${r.id}' })">Albums</button>
+            `;
+          } else if (f.view === "albums") {
+            drillButtons = `<button class="drill-btn" onclick="drillInto({ view: 'tracks', album: '#${r.id}' })">Tracks</button>`;
+          } else if (f.view === "tracks") {
+            drillButtons = `<button class="drill-btn" onclick="drillInto({ view: 'scrobbles', track: '#${r.id}', sort: 'time_desc' })">Plays</button>`;
+          }
+
+          return `
+            <tr>
+              <td class="rank-col">${i + 1}</td>
+              <td><strong>${esc(r.name)}</strong></td>
+              ${midCell}
+              <td class="num-col"><strong>${r.play_count}</strong></td>
+              <td class="num-col sub">${sharePct}%</td>
+              <td class="bar-cell"><div class="bar-track"><div class="bar-fill" style="width:${barPct}%"></div></div></td>
+              <td class="num-col">${drillButtons}</td>
+            </tr>
+          `;
+        }).join("");
+      }
+
+      function renderScrobbleLog(view, f) {
+        const artistMap = Object.fromEntries(view.artists.map((a) => [a.id, a.name]));
+        const albumMap = Object.fromEntries(view.albums.map((a) => [a.id, a.name]));
+        const trackMap = Object.fromEntries(view.tracks.map((t) => [t.id, t.name]));
+
+        let entries = [...view.entries];
+        if (f.sort === "name_asc") {
+          entries.sort((a, b) => (trackMap[a.track_id] || "").localeCompare(trackMap[b.track_id] || ""));
+        }
+
+        document.getElementById("sumRows").textContent = entries.length;
+        document.getElementById("sumPlays").textContent = entries.length;
+        document.getElementById("sumTop").textContent = entries[0] ? (trackMap[entries[0].track_id] || "—") : "—";
+        document.getElementById("sumWindow").textContent = f.from || f.to
+          ? `${f.from ? fmtDateTime(f.from) : "Start"} → ${f.to ? fmtDateTime(f.to) : "Now"}`
+          : f.period;
+
+        document.getElementById("resultsHeading").textContent = "Scrobble Log";
+        document.getElementById("resultsMeta").textContent = `${entries.length} scrobbles`;
+
+        document.getElementById("tableHead").innerHTML = `
+          <tr>
+            <th class="rank-col">#</th>
+            <th>Track</th>
+            <th>Artist</th>
+            <th>Album</th>
+            <th>Source</th>
+            <th class="num-col">Played At</th>
+          </tr>
+        `;
+
+        const tbody = document.getElementById("tableBody");
+        if (!entries.length) {
+          tbody.innerHTML = `<tr><td colspan="6" class="sub" style="padding:18px">No scrobbles found in this window.</td></tr>`;
+          return;
+        }
+
+        tbody.innerHTML = entries.map((e, i) => {
+          const trackName = trackMap[e.track_id] || "Unknown Track";
+          const artistName = artistMap[e.artist_id] || "Unknown Artist";
+          const albumName = e.album_id ? (albumMap[e.album_id] || "—") : "—";
+
+          return `
+            <tr>
+              <td class="rank-col">${i + 1}</td>
+              <td><button class="link-btn" onclick="drillInto({ track: '#${e.track_id}' })">${esc(trackName)}</button></td>
+              <td><button class="link-btn" onclick="drillInto({ artist: '#${e.artist_id}', track: '' })">${esc(artistName)}</button></td>
+              <td class="sub">${esc(albumName)}</td>
+              <td><span class="pill-mini">${esc(e.source)}</span></td>
+              <td class="num-col sub">${fmtDateTime(e.played_at)}</td>
+            </tr>
+          `;
+        }).join("");
+      }
+
+      // Render preset chips
+      const presetGrid = document.getElementById("presetGrid");
+      presetGrid.innerHTML = PRESETS.map((p, idx) => `
+        <button type="button" class="preset-btn ${idx === 0 ? "active" : ""}" onclick="applyPreset(${idx})">
+          <span>${esc(p.label)}</span>
+          <span class="preset-tag">${esc(p.tag)}</span>
+        </button>
+      `).join("");
+
+      // Sync structured inputs -> editable search bar whenever any filter changes
+      ["fView", "fPeriod", "fFrom", "fTo", "fArtist", "fAlbum", "fTrack", "fMinPlays", "fSort", "fLimit"].forEach((id) => {
+        document.getElementById(id).addEventListener("change", () => {
+          if (id === "fFrom" || id === "fTo") {
+            document.getElementById("fPeriod").value = "custom";
+          } else if (id === "fPeriod" && document.getElementById("fPeriod").value !== "custom") {
+            document.getElementById("fFrom").value = "";
+            document.getElementById("fTo").value = "";
+          }
+          syncInputsToQueryBar();
+        });
+      });
+
+      // Sync editable search bar -> structured inputs on typing or Enter
+      const queryBar = document.getElementById("queryBar");
+      queryBar.addEventListener("input", parseQueryBarIntoInputs);
+      queryBar.addEventListener("keydown", (e) => {
+        if (e.key === "Enter") {
+          parseQueryBarIntoInputs();
+          executeQuery();
+        }
+      });
+
+      document.getElementById("runBtn").onclick = () => {
+        parseQueryBarIntoInputs();
+        executeQuery();
+      };
+
+      document.getElementById("resetFiltersBtn").onclick = () => applyPreset(0);
+      document.getElementById("tokenBtn").onclick = promptToken;
+
+      // Boot with Preset 0 ("Top Artists (7D)")
+      if (!appState.token) {
+        syncInputsToQueryBar();
+        promptToken();
+      } else {
+        applyPreset(0);
+      }
+    </script>
+    </body>
+    </html>
